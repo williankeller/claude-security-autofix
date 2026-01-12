@@ -12,14 +12,15 @@ public class AuthService {
     private static final String ADMIN_USER = "admin";
     private static final String ADMIN_PASS = "P@ssw0rd123";
 
-    // VULNERABILITY: SQL Injection in authentication
+    // FIXED: SQL Injection - Using PreparedStatement with parameterized queries
     public boolean authenticate(String username, String password) {
         try {
             Connection conn = getConnection();
-            String query = "SELECT * FROM users WHERE username = '" + username +
-                          "' AND password = '" + password + "'";
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(query);
+            String query = "SELECT * FROM users WHERE username = ? AND password = ?";
+            PreparedStatement stmt = conn.prepareStatement(query);
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            ResultSet rs = stmt.executeQuery();
             return rs.next();
         } catch (Exception e) {
             // VULNERABILITY: Exposing stack trace

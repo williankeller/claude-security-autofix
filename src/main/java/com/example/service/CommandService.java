@@ -4,9 +4,31 @@ import java.io.*;
 
 public class CommandService {
 
-    // VULNERABILITY: Command Injection - user input directly in exec
+    // FIXED: Command Injection - Using ProcessBuilder with input validation
     public String executeCommand(String command) throws IOException {
-        Process process = Runtime.getRuntime().exec(command);
+        // Security fix: Reject potentially dangerous commands and use ProcessBuilder
+        if (command == null || command.trim().isEmpty()) {
+            throw new IllegalArgumentException("Command cannot be null or empty");
+        }
+        
+        // Whitelist only safe commands - reject everything else
+        String[] allowedCommands = {"ls", "pwd", "whoami", "date"};
+        String baseCommand = command.trim().split("\\s+")[0];
+        boolean isAllowed = false;
+        for (String allowed : allowedCommands) {
+            if (allowed.equals(baseCommand)) {
+                isAllowed = true;
+                break;
+            }
+        }
+        
+        if (!isAllowed) {
+            throw new SecurityException("Command not allowed: " + baseCommand);
+        }
+        
+        // Use ProcessBuilder for safer command execution
+        ProcessBuilder pb = new ProcessBuilder(command.trim().split("\\s+"));
+        Process process = pb.start();
         BufferedReader reader = new BufferedReader(
             new InputStreamReader(process.getInputStream())
         );
