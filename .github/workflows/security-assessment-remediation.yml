@@ -19,6 +19,12 @@ concurrency:
   group: security-remediation-${{ github.ref }}
   cancel-in-progress: false
 
+# Permissions needed for Claude Code Action and PR creation
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
 jobs:
   # Only run if PR was merged (not just closed)
   check-merged:
@@ -150,9 +156,6 @@ jobs:
     needs: security-assessment
     runs-on: ubuntu-latest
     if: needs.security-assessment.outputs.issues_found != '0'
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
