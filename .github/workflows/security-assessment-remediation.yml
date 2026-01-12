@@ -1,0 +1,298 @@
+name: Security Assessment & Remediation
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+  # Allow manual trigger for testing
+  workflow_dispatch:
+    inputs:
+      skip_assessment:
+        description: 'Skip assessment and use existing report'
+        required: false
+        default: 'false'
+        type: boolean
+
+# Ensure only one instance runs at a time
+concurrency:
+  group: security-remediation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Only run if PR was merged (not just closed)
+  check-merged:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+    steps:
+      - id: check
+        run: echo "should_run=true" >> $GITHUB_OUTPUT
+
+  # Job 1: Security Assessment
+  security-assessment:
+    needs: check-merged
+    runs-on: ubuntu-latest
+    outputs:
+      report_path: ${{ steps.assessment.outputs.report_path }}
+      issues_found: ${{ steps.assessment.outputs.issues_found }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Security Assessment with Claude Code
+        id: assessment
+        uses: anthropics/claude-code-action@beta
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Perform a comprehensive Java security assessment of this codebase.
+
+            Focus on:
+            1. Vulnerabilities (OWASP Top 10)
+            2. Dependency CVEs
+            3. Injection attacks (SQL, Command, XSS)
+            4. Cryptographic weaknesses
+            5. Authentication/Authorization issues
+            6. Sensitive data exposure
+
+            After completing the assessment, create a prioritized list of issues.
+
+            OUTPUT FORMAT:
+            Return the findings as a Gherkin feature file with the following structure:
+
+            ```gherkin
+            Feature: Security Assessment Report
+              As a security engineer
+              I want to identify and prioritize security vulnerabilities
+              So that they can be remediated systematically
+
+              # Priority: CRITICAL
+              @critical @cwe-89
+              Scenario: [Issue Title]
+                Given the file "[file_path]" at line [line_number]
+                And the vulnerability type is "[vulnerability_type]"
+                When the code "[brief_code_snippet]"
+                Then the risk is "[risk_description]"
+                And the recommended fix is "[fix_description]"
+
+              # Priority: HIGH
+              @high @cwe-xxx
+              Scenario: [Next Issue]
+                ...
+            ```
+
+            Prioritize issues in this order: CRITICAL > HIGH > MEDIUM > LOW
+
+            After the Gherkin output, provide a JSON summary:
+            ```json
+            {
+              "total_issues": N,
+              "critical": N,
+              "high": N,
+              "medium": N,
+              "low": N,
+              "top_3_issues": [
+                {"title": "...", "file": "...", "line": N, "priority": "..."},
+                {"title": "...", "file": "...", "line": N, "priority": "..."},
+                {"title": "...", "file": "...", "line": N, "priority": "..."}
+              ]
+            }
+            ```
+
+            Save the full Gherkin report to: security-report.feature
+            Save the JSON summary to: security-summary.json
+          allowed_tools: "Read,Glob,Grep,Write,Task"
+          timeout_minutes: 30
+
+      - name: Upload Assessment Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-assessment-report
+          path: |
+            security-report.feature
+            security-summary.json
+          retention-days: 30
+
+      - name: Display Assessment Summary
+        run: |
+          echo "## Security Assessment Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f security-summary.json ]; then
+            echo "### Summary" >> $GITHUB_STEP_SUMMARY
+            cat security-summary.json | jq -r '"- Total Issues: \(.total_issues)\n- Critical: \(.critical)\n- High: \(.high)\n- Medium: \(.medium)\n- Low: \(.low)"' >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### Top 3 Issues to Fix" >> $GITHUB_STEP_SUMMARY
+            cat security-summary.json | jq -r '.top_3_issues[] | "- **\(.priority)**: \(.title) (\(.file):\(.line))"' >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Full Gherkin Report" >> $GITHUB_STEP_SUMMARY
+          echo '```gherkin' >> $GITHUB_STEP_SUMMARY
+          cat security-report.feature >> $GITHUB_STEP_SUMMARY || echo "Report not found" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Set outputs
+        id: set-outputs
+        run: |
+          if [ -f security-summary.json ]; then
+            ISSUES=$(cat security-summary.json | jq -r '.total_issues')
+            echo "issues_found=$ISSUES" >> $GITHUB_OUTPUT
+          else
+            echo "issues_found=0" >> $GITHUB_OUTPUT
+          fi
+          echo "report_path=security-report.feature" >> $GITHUB_OUTPUT
+
+  # Job 2: Remediation - Fix top issues and create PR
+  remediation:
+    needs: security-assessment
+    runs-on: ubuntu-latest
+    if: needs.security-assessment.outputs.issues_found != '0'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Assessment Report
+        uses: actions/download-artifact@v4
+        with:
+          name: security-assessment-report
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create remediation branch
+        id: branch
+        run: |
+          BRANCH_NAME="security-remediation/$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH_NAME"
+          echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+
+      - name: Run Remediation with Claude Code
+        id: remediation
+        uses: anthropics/claude-code-action@beta
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You have a security assessment report in security-report.feature and security-summary.json.
+
+            Your task is to FIX THE TOP 2-3 HIGHEST PRIORITY ISSUES from the report.
+
+            Instructions:
+            1. Read security-summary.json to identify the top 3 issues
+            2. Read security-report.feature for detailed fix recommendations
+            3. Fix each issue by modifying the source code
+            4. Only fix issues you are confident about - don't introduce new bugs
+            5. Follow secure coding best practices
+            6. Maintain existing code style and patterns
+
+            For each fix:
+            - Make the minimal necessary change
+            - Add a brief comment explaining the security fix if not obvious
+            - Ensure the fix doesn't break functionality
+
+            After completing fixes, create a file called FIXES_APPLIED.md with:
+            ```markdown
+            # Security Fixes Applied
+
+            ## Fix 1: [Issue Title]
+            - **File**: [file_path]
+            - **Line**: [original_line_number]
+            - **Vulnerability**: [CWE-XXX: Description]
+            - **Change**: [Brief description of the fix]
+
+            ## Fix 2: [Issue Title]
+            ...
+            ```
+
+            IMPORTANT: Only fix 2-3 issues maximum. Quality over quantity.
+          allowed_tools: "Read,Glob,Grep,Edit,Write,Task"
+          timeout_minutes: 20
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if git diff --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and push changes
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          git add -A
+          git commit -m "fix(security): remediate top priority vulnerabilities
+
+          Automated security fixes based on Claude Code assessment.
+          See FIXES_APPLIED.md for details.
+
+          Co-Authored-By: Claude <noreply@anthropic.com>"
+          git push origin ${{ steps.branch.outputs.branch_name }}
+
+      - name: Create Pull Request
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Read the fixes applied for PR body
+          FIXES_CONTENT=""
+          if [ -f FIXES_APPLIED.md ]; then
+            FIXES_CONTENT=$(cat FIXES_APPLIED.md)
+          fi
+
+          gh pr create \
+            --title "fix(security): Automated security remediation" \
+            --body "$(cat <<'EOF'
+          ## Summary
+          This PR contains automated security fixes identified by Claude Code security assessment.
+
+          ## Fixes Applied
+          $FIXES_CONTENT
+
+          ## Assessment Report
+          See the workflow run for the full security assessment in Gherkin format.
+
+          ## Review Checklist
+          - [ ] Verify each fix doesn't break functionality
+          - [ ] Ensure no new security issues introduced
+          - [ ] Run tests to confirm behavior
+
+          ---
+          > This PR was automatically generated by the Security Assessment & Remediation workflow.
+          > On approval and merge, another assessment cycle will run to identify remaining issues.
+          EOF
+          )" \
+            --base main \
+            --head ${{ steps.branch.outputs.branch_name }}
+
+      - name: Summary
+        run: |
+          echo "## Remediation Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f FIXES_APPLIED.md ]; then
+            cat FIXES_APPLIED.md >> $GITHUB_STEP_SUMMARY
+          else
+            echo "No fixes were applied." >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # Notify if no issues found
+  no-issues:
+    needs: security-assessment
+    runs-on: ubuntu-latest
+    if: needs.security-assessment.outputs.issues_found == '0'
+    steps:
+      - name: Report clean status
+        run: |
+          echo "## No Security Issues Found" >> $GITHUB_STEP_SUMMARY
+          echo "The security assessment found no issues to remediate." >> $GITHUB_STEP_SUMMARY
+          echo "Great job maintaining secure code!" >> $GITHUB_STEP_SUMMARY
