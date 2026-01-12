@@ -174,6 +174,17 @@ jobs:
         with:
           name: security-assessment-report
 
+      - name: Debug - Show downloaded files
+        run: |
+          echo "=== Current directory ==="
+          pwd
+          echo "=== All files ==="
+          ls -la
+          echo "=== Security report content ==="
+          cat security-report.feature || echo "File not found"
+          echo "=== Security summary content ==="
+          cat security-summary.json || echo "File not found"
+
       - name: Configure Git
         run: |
           git config user.name "github-actions[bot]"
@@ -206,12 +217,23 @@ jobs:
             After completing fixes, use the Write tool to create FIXES_APPLIED.md documenting what you fixed.
 
             IMPORTANT: Only fix 2-3 issues maximum. Quality over quantity.
+            You MUST use the Edit tool to modify the source files. Do not just describe the fixes - actually make them.
           timeout_minutes: 20
+
+      - name: Debug - Check what changed
+        run: |
+          echo "=== Git status ==="
+          git status
+          echo "=== Git diff ==="
+          git diff || echo "No diff"
+          echo "=== Looking for FIXES_APPLIED.md ==="
+          cat FIXES_APPLIED.md || echo "FIXES_APPLIED.md not found"
 
       - name: Check for changes
         id: changes
         run: |
-          if git diff --quiet; then
+          git add -A
+          if git diff --cached --quiet; then
             echo "has_changes=false" >> $GITHUB_OUTPUT
           else
             echo "has_changes=true" >> $GITHUB_OUTPUT
@@ -220,7 +242,6 @@ jobs:
       - name: Commit and push changes
         if: steps.changes.outputs.has_changes == 'true'
         run: |
-          git add -A
           git commit -m "fix(security): remediate top priority vulnerabilities
 
           Automated security fixes based on Claude Code assessment.
