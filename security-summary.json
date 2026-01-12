@@ -1,0 +1,71 @@
+{
+  "total_issues": 16,
+  "critical": 5,
+  "high": 5,
+  "medium": 4,
+  "low": 2,
+  "assessment_date": "2026-01-12",
+  "owasp_categories_found": [
+    "A01: Broken Access Control",
+    "A02: Cryptographic Failures", 
+    "A03: Injection",
+    "A06: Vulnerable and Outdated Components",
+    "A08: Software and Data Integrity Failures",
+    "A09: Security Logging and Monitoring Failures"
+  ],
+  "dependency_analysis": {
+    "mysql_connector": {
+      "version": "8.0.28",
+      "status": "outdated",
+      "latest_version": "8.0.33+",
+      "known_cves": "CVE-2023-21971, CVE-2023-21980 (check latest advisories)"
+    },
+    "javax_servlet_api": {
+      "version": "4.0.1", 
+      "status": "stable",
+      "notes": "provided scope - runtime version dependent"
+    }
+  },
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in Authentication",
+      "file": "AuthService.java",
+      "line": 19,
+      "priority": "CRITICAL",
+      "cwe": "CWE-89",
+      "impact": "Complete authentication bypass"
+    },
+    {
+      "title": "Command Injection in CommandService",
+      "file": "CommandService.java", 
+      "line": 9,
+      "priority": "CRITICAL",
+      "cwe": "CWE-78",
+      "impact": "Remote code execution"
+    },
+    {
+      "title": "Insecure Deserialization",
+      "file": "SerializationService.java",
+      "line": 9,
+      "priority": "CRITICAL", 
+      "cwe": "CWE-502",
+      "impact": "Remote code execution"
+    }
+  ],
+  "recommendations": {
+    "immediate_actions": [
+      "Fix all CRITICAL SQL injection vulnerabilities using PreparedStatement",
+      "Remove or secure all command execution functionality",
+      "Disable insecure deserialization or implement type validation",
+      "Remove hardcoded credentials and API keys",
+      "Fix XXE vulnerabilities in XML processing"
+    ],
+    "security_controls_needed": [
+      "Input validation framework",
+      "Output encoding for XSS prevention", 
+      "Secure configuration management",
+      "Logging security controls",
+      "Session management improvements"
+    ]
+  }
+}
