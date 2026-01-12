@@ -241,6 +241,8 @@ jobs:
 
       - name: Commit and push changes
         if: steps.changes.outputs.has_changes == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git commit -m "fix(security): remediate top priority vulnerabilities
 
@@ -248,6 +250,7 @@ jobs:
           See FIXES_APPLIED.md for details.
 
           Co-Authored-By: Claude <noreply@anthropic.com>"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git
           git push origin ${{ steps.branch.outputs.branch_name }}
 
       - name: Create Pull Request
