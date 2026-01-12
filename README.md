@@ -1,35 +1,53 @@
 # Claude Code Security Assessment & Remediation
 
-Automated security assessment and remediation workflow using Claude Code and GitHub Actions.
+Automated security assessment and remediation workflow using Claude Code and GitHub Actions. This project demonstrates a continuous security improvement loop that scans code for vulnerabilities and automatically fixes them.
 
 ## Overview
 
-This repository contains a GitHub Actions workflow that creates a continuous security improvement loop:
+This workflow creates a continuous security improvement loop:
 
 ```
 PR Merged to main
        ↓
-┌──────────────────────┐
-│ Security Assessment  │ ← Claude Code analyzes codebase
-│ (Gherkin Report)     │
-└──────────────────────┘
+┌──────────────────────────────┐
+│  Security Assessment         │ ← Claude Code scans codebase
+│  (Gherkin Report + JSON)     │   for OWASP Top 10 vulnerabilities
+└──────────────────────────────┘
        ↓
-┌──────────────────────┐
-│ Remediation          │ ← Claude Code fixes top 2-3 issues
-│ (Create PR)          │
-└──────────────────────┘
+┌──────────────────────────────┐
+│  Automated Remediation       │ ← Claude Code fixes top 2-3 issues
+│  (Edit source files)         │   using Edit tool
+└──────────────────────────────┘
+       ↓
+┌──────────────────────────────┐
+│  Create Pull Request         │ ← New PR with security fixes
+│  (FIXES_APPLIED.md)          │   and detailed documentation
+└──────────────────────────────┘
        ↓
 Tech Lead Reviews PR → Approves/Merges → Loop continues
 ```
 
 ## Features
 
-- **Automated Security Scanning**: Comprehensive Java security assessment on every PR merge
-- **Prioritized Reports**: Issues categorized as CRITICAL, HIGH, MEDIUM, LOW
-- **Gherkin Format Output**: Human-readable test scenarios for each vulnerability
-- **Automated Fixes**: Claude Code fixes top priority issues automatically
-- **PR-based Workflow**: All changes go through PR review process
-- **Continuous Loop**: Merging a fix triggers the next assessment cycle
+- **Automated Security Scanning**: Java security assessment on every PR merge
+- **Prioritized Reports**: Issues in Gherkin format, categorized as CRITICAL/HIGH/MEDIUM/LOW
+- **Automated Code Fixes**: Claude Code edits source files to fix vulnerabilities
+- **Detailed Documentation**: Each fix documented with before/after code examples
+- **PR-based Workflow**: All changes go through PR review
+- **Continuous Loop**: Merging fixes triggers the next assessment cycle
+
+## What Gets Fixed
+
+The workflow can automatically fix common Java vulnerabilities:
+
+| Vulnerability | Fix Applied |
+|--------------|-------------|
+| SQL Injection | PreparedStatement with parameterized queries |
+| Command Injection | ProcessBuilder with command whitelisting |
+| Insecure Deserialization | Class type validation whitelist |
+| Weak Cryptography | Replace MD5/SHA1 with SHA-256+ |
+| Hardcoded Credentials | Environment variable references |
+| XSS | Input sanitization and encoding |
 
 ## Setup
 
@@ -44,11 +62,10 @@ Add your Anthropic API key as a repository secret:
 
 ### 2. Configure Permissions
 
-The workflow needs permission to create branches and PRs. Ensure:
-
 1. Go to **Settings** → **Actions** → **General**
-2. Under "Workflow permissions", select **Read and write permissions**
-3. Check **Allow GitHub Actions to create and approve pull requests**
+2. Under "Workflow permissions":
+   - Select **Read and write permissions**
+   - Check **Allow GitHub Actions to create and approve pull requests**
 
 ### 3. Add Your Source Code
 
@@ -63,10 +80,11 @@ The workflow runs automatically when:
 
 ### Manual Trigger
 
-You can also run it manually:
 1. Go to **Actions** tab
 2. Select **Security Assessment & Remediation**
 3. Click **Run workflow**
+4. Select `main` branch
+5. Click green **Run workflow**
 
 ## Workflow Jobs
 
@@ -74,22 +92,22 @@ You can also run it manually:
 
 - Scans the entire codebase for security vulnerabilities
 - Focuses on OWASP Top 10 and Java-specific issues
-- Outputs a Gherkin feature file with all findings
-- Creates a JSON summary with issue counts
+- Creates Gherkin feature file with all findings
+- Creates JSON summary with prioritized issues
 
 **Output Files:**
 - `security-report.feature` - Full Gherkin report
-- `security-summary.json` - Summary with top 3 issues
+- `security-summary.json` - Summary with top issues
 
 ### 2. Remediation
 
 - Reads the assessment report
 - Fixes the top 2-3 highest priority issues
-- Creates a new branch
-- Commits changes with detailed fix documentation
+- Edits actual Java source files (not just descriptions)
+- Creates `FIXES_APPLIED.md` with detailed documentation
 - Opens a PR targeting `main`
 
-## Report Format
+## Report Formats
 
 ### Gherkin Output
 
@@ -99,13 +117,12 @@ Feature: Security Assessment Report
   I want to identify and prioritize security vulnerabilities
   So that they can be remediated systematically
 
-  # Priority: CRITICAL
   @critical @cwe-89
-  Scenario: SQL Injection in UserRepository
-    Given the file "src/main/java/UserRepository.java" at line 45
+  Scenario: SQL Injection in AuthService.authenticate
+    Given the file "src/main/java/com/example/service/AuthService.java" at line 19
     And the vulnerability type is "SQL Injection"
-    When the code "query = SELECT * FROM users WHERE id = " + id"
-    Then the risk is "Allows attackers to execute arbitrary SQL"
+    When the code uses string concatenation in SQL query
+    Then the risk is "Authentication bypass, data breach"
     And the recommended fix is "Use PreparedStatement with parameterized queries"
 ```
 
@@ -113,49 +130,33 @@ Feature: Security Assessment Report
 
 ```json
 {
-  "total_issues": 5,
-  "critical": 1,
-  "high": 2,
-  "medium": 1,
-  "low": 1,
+  "total_issues": 15,
+  "critical": 3,
+  "high": 5,
+  "medium": 4,
+  "low": 3,
   "top_3_issues": [
-    {"title": "SQL Injection", "file": "UserRepository.java", "line": 45, "priority": "CRITICAL"}
+    {"title": "SQL Injection", "file": "AuthService.java", "line": 19, "priority": "CRITICAL"},
+    {"title": "Command Injection", "file": "CommandService.java", "line": 9, "priority": "CRITICAL"},
+    {"title": "Insecure Deserialization", "file": "SerializationService.java", "line": 9, "priority": "CRITICAL"}
   ]
 }
 ```
 
-## Customization
+## Action Configuration
 
-### Modify Assessment Focus
+The workflow uses `anthropics/claude-code-action@beta` with these key parameters:
 
-Edit the prompt in `.github/workflows/security-assessment-remediation.yml` to:
-- Add language-specific checks
-- Include custom security rules
-- Change output format
-
-### Change Number of Fixes per PR
-
-In the remediation job prompt, change:
-```
-Your task is to FIX THE TOP 2-3 HIGHEST PRIORITY ISSUES
-```
-
-### Change Trigger Branch
-
-Modify the workflow trigger:
 ```yaml
-on:
-  pull_request:
-    types: [closed]
-    branches: [develop]  # Change from main to develop
+- uses: anthropics/claude-code-action@beta
+  with:
+    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+    direct_prompt: |
+      # Your prompt here
+    timeout_minutes: 30
 ```
 
-## Future: Jira Integration
-
-The Gherkin output is designed for easy Jira integration. Future enhancements could:
-- Parse `security-summary.json` and create Jira tickets
-- Link PRs to Jira issues
-- Track remediation progress in Jira dashboard
+**Important**: Use `direct_prompt` (not `prompt`) for workflow_dispatch and non-PR-comment triggers.
 
 ## File Structure
 
@@ -164,9 +165,41 @@ The Gherkin output is designed for easy Jira integration. Future enhancements co
 ├── .github/
 │   └── workflows/
 │       └── security-assessment-remediation.yml
-├── CLAUDE.md          # Instructions for Claude Code
-└── README.md          # This file
+├── src/
+│   └── main/java/com/example/
+│       ├── controller/
+│       ├── model/
+│       ├── repository/
+│       ├── service/
+│       └── util/
+├── CLAUDE.md              # Instructions for Claude Code
+├── FIXES_APPLIED.md       # Auto-generated fix documentation
+├── pom.xml                # Maven configuration
+└── README.md              # This file
 ```
+
+## Next Steps / Future Enhancements
+
+### Jira Integration
+The Gherkin output is designed for easy Jira integration:
+- Parse `security-summary.json` and create Jira tickets automatically
+- Link PRs to Jira issues
+- Track remediation progress in Jira dashboard
+
+### Expanded Coverage
+- Add support for other languages (Python, JavaScript, Go)
+- Integrate with SAST tools (SonarQube, Checkmarx)
+- Add dependency vulnerability scanning (OWASP Dependency-Check)
+
+### Enhanced Reporting
+- Generate HTML reports with charts and trends
+- Email notifications for critical findings
+- Slack/Teams integration for alerts
+
+### CI/CD Integration
+- Block merges if critical vulnerabilities found
+- Require security approval for high-risk changes
+- Track security debt over time
 
 ## Troubleshooting
 
@@ -174,13 +207,22 @@ The Gherkin output is designed for easy Jira integration. Future enhancements co
 - Ensure PR was **merged**, not just closed
 - Check that the target branch is `main`
 
-### No issues found
-- The codebase may be secure
-- Try running manually with debug logging
+### Claude doesn't write files
+- Use `direct_prompt` instead of `prompt`
+- The action auto-detects mode, don't set `mode: agent`
 
-### Remediation PR not created
-- Check workflow permissions (write access needed)
-- Ensure `ANTHROPIC_API_KEY` secret is set
+### Push authentication fails
+- Set remote URL with token: `https://x-access-token:${GITHUB_TOKEN}@github.com/...`
+- Ensure workflow has `contents: write` permission
+
+### PR creation fails
+- Enable "Allow GitHub Actions to create and approve pull requests" in Settings
+- Ensure workflow has `pull-requests: write` permission
+
+### No commits between branches
+- Don't create your own branch before Claude runs
+- Let Claude Code Action manage its own branch
+- Detect the current branch after Claude runs
 
 ## License
 
