@@ -13,11 +13,12 @@ public class UserRepository {
         this.connection = connection;
     }
 
-    // VULNERABILITY: SQL Injection - string concatenation in query
+    // FIXED: SQL Injection - using PreparedStatement with parameterized query
     public User findById(String userId) throws SQLException {
-        String query = "SELECT * FROM users WHERE id = '" + userId + "'";
-        Statement stmt = connection.createStatement();
-        ResultSet rs = stmt.executeQuery(query);
+        String query = "SELECT * FROM users WHERE id = ?";
+        PreparedStatement stmt = connection.prepareStatement(query);
+        stmt.setString(1, userId);
+        ResultSet rs = stmt.executeQuery();
 
         if (rs.next()) {
             return mapResultSetToUser(rs);

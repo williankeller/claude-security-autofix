@@ -2,22 +2,50 @@ package com.example.service;
 
 import java.io.*;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.Set;
 
 public class SerializationService {
 
-    // VULNERABILITY: Insecure deserialization - accepts untrusted data
-    public Object deserialize(byte[] data) throws Exception {
-        ByteArrayInputStream bis = new ByteArrayInputStream(data);
-        ObjectInputStream ois = new ObjectInputStream(bis);
-        return ois.readObject();
+    // Whitelist of allowed classes for deserialization
+    private static final Set<String> ALLOWED_CLASSES = new HashSet<>();
+    
+    static {
+        ALLOWED_CLASSES.add("java.lang.String");
+        ALLOWED_CLASSES.add("java.lang.Integer");
+        ALLOWED_CLASSES.add("java.lang.Long");
+        ALLOWED_CLASSES.add("java.util.Date");
+        ALLOWED_CLASSES.add("com.example.model.User");
+        // Add other safe classes as needed
     }
 
-    // VULNERABILITY: Deserializing user-controlled Base64 data
+    // FIXED: Insecure deserialization - validates object types before deserializing
+    public Object deserialize(byte[] data) throws Exception {
+        ByteArrayInputStream bis = new ByteArrayInputStream(data);
+        SafeObjectInputStream ois = new SafeObjectInputStream(bis);
+        return ois.readObject();
+    }
+    
+    // Custom ObjectInputStream that validates class types
+    private class SafeObjectInputStream extends ObjectInputStream {
+        public SafeObjectInputStream(InputStream in) throws IOException {
+            super(in);
+        }
+        
+        @Override
+        protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+            String className = desc.getName();
+            if (!ALLOWED_CLASSES.contains(className)) {
+                throw new SecurityException("Deserialization of class " + className + " is not allowed");
+            }
+            return super.resolveClass(desc);
+        }
+    }
+
+    // FIXED: Deserializing user-controlled Base64 data - using secure deserialization
     public Object deserializeFromBase64(String base64Data) throws Exception {
         byte[] data = Base64.getDecoder().decode(base64Data);
-        ByteArrayInputStream bis = new ByteArrayInputStream(data);
-        ObjectInputStream ois = new ObjectInputStream(bis);
-        return ois.readObject();
+        return deserialize(data); // Uses the secure deserialize method with class validation
     }
 
     // VULNERABILITY: Deserializing from file without validation
