@@ -1,0 +1,86 @@
+{
+  "total_issues": 16,
+  "critical": 4,
+  "high": 5,
+  "medium": 4,
+  "low": 3,
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in UserRepository findById",
+      "file": "UserRepository.java",
+      "line": 18,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "SQL Injection in AuthService authenticate", 
+      "file": "AuthService.java",
+      "line": 19,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "Command Injection in CommandService executeCommand",
+      "file": "CommandService.java", 
+      "line": 9,
+      "priority": "CRITICAL"
+    }
+  ],
+  "vulnerability_categories": {
+    "injection": {
+      "sql_injection": 4,
+      "command_injection": 4,
+      "xxe": 1,
+      "xss": 2,
+      "log_injection": 1
+    },
+    "broken_authentication": {
+      "hardcoded_credentials": 2,
+      "session_fixation": 1,
+      "weak_password_validation": 1
+    },
+    "cryptographic_failures": {
+      "weak_algorithms": 3,
+      "hardcoded_keys": 2,
+      "weak_random": 2
+    },
+    "security_misconfiguration": {
+      "insecure_deserialization": 4,
+      "path_traversal": 4,
+      "information_disclosure": 3
+    }
+  },
+  "owasp_top_10_mapping": {
+    "A01_broken_access_control": 2,
+    "A02_cryptographic_failures": 7,
+    "A03_injection": 12,
+    "A04_insecure_design": 1,
+    "A05_security_misconfiguration": 4,
+    "A06_vulnerable_components": 1,
+    "A07_identification_authentication": 4,
+    "A08_software_data_integrity": 4,
+    "A09_logging_monitoring": 3,
+    "A10_ssrf": 1
+  },
+  "recommendations": [
+    "Implement parameterized queries for all database operations to prevent SQL injection",
+    "Replace Runtime.exec() with ProcessBuilder and implement command allowlists",
+    "Disable XML external entity processing to prevent XXE attacks",
+    "Implement proper input validation and output encoding for XSS prevention",
+    "Replace weak cryptographic algorithms (DES, MD5, SHA1) with secure alternatives",
+    "Use environment variables for sensitive configuration instead of hardcoding",
+    "Implement proper session management with session regeneration after login",
+    "Add comprehensive logging without exposing sensitive information"
+  ],
+  "dependency_analysis": {
+    "mysql_connector": {
+      "version": "8.0.28",
+      "status": "outdated",
+      "latest_version": "8.0.33",
+      "known_cves": ["CVE-2023-21971", "CVE-2023-21980"]
+    },
+    "servlet_api": {
+      "version": "4.0.1", 
+      "status": "current",
+      "known_cves": []
+    }
+  }
+}
