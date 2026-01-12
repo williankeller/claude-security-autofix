@@ -1,0 +1,73 @@
+{
+  "total_issues": 18,
+  "critical": 5,
+  "high": 5,
+  "medium": 5,
+  "low": 3,
+  "assessment_date": "2026-01-12",
+  "codebase_summary": {
+    "files_analyzed": 10,
+    "lines_of_code": 590,
+    "primary_language": "Java",
+    "framework": "Servlet API"
+  },
+  "owasp_top_10_coverage": {
+    "A01_broken_access_control": ["Information Disclosure", "Open Redirect"],
+    "A02_cryptographic_failures": ["Weak Cryptography (DES)", "Weak Hash (MD5)", "Hardcoded Keys"],
+    "A03_injection": ["SQL Injection", "Command Injection", "XXE Injection"],
+    "A04_insecure_design": ["Weak Password Policy", "No Rate Limiting"],
+    "A05_security_misconfiguration": ["Stack Trace Disclosure", "Insecure Session Management"],
+    "A06_vulnerable_components": ["Dependencies analyzed - no critical CVEs found"],
+    "A07_identification_failures": ["Authentication Bypass", "Session Fixation"],
+    "A08_data_integrity_failures": ["Insecure Deserialization"],
+    "A09_logging_monitoring_failures": ["Sensitive Data Logging"],
+    "A10_ssrf": ["XXE can lead to SSRF"]
+  },
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in PaymentService",
+      "file": "src/main/java/com/example/service/PaymentService.java",
+      "line": 16,
+      "priority": "CRITICAL",
+      "cwe": "CWE-89",
+      "risk_score": 10.0
+    },
+    {
+      "title": "Command Injection in CommandService", 
+      "file": "src/main/java/com/example/service/CommandService.java",
+      "line": 9,
+      "priority": "CRITICAL",
+      "cwe": "CWE-78", 
+      "risk_score": 10.0
+    },
+    {
+      "title": "Insecure Deserialization in SerializationService",
+      "file": "src/main/java/com/example/service/SerializationService.java", 
+      "line": 11,
+      "priority": "CRITICAL",
+      "cwe": "CWE-502",
+      "risk_score": 9.8
+    }
+  ],
+  "remediation_priority": [
+    "Fix all SQL injection vulnerabilities (5 instances found)",
+    "Remove command injection in CommandService",
+    "Secure deserialization or use safer alternatives",
+    "Fix XXE vulnerability in XML processing",
+    "Implement proper input validation and output encoding"
+  ],
+  "security_recommendations": {
+    "immediate_actions": [
+      "Replace all string concatenation SQL with PreparedStatement",
+      "Disable external entity processing in XML parsers", 
+      "Implement input validation for all user inputs",
+      "Remove hardcoded credentials and API keys"
+    ],
+    "architecture_improvements": [
+      "Implement centralized input validation",
+      "Add comprehensive logging and monitoring",
+      "Use secure cryptographic libraries consistently",
+      "Implement proper session management"
+    ]
+  }
+}
