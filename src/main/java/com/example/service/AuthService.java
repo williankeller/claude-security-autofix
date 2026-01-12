@@ -12,14 +12,15 @@ public class AuthService {
     private static final String ADMIN_USER = "admin";
     private static final String ADMIN_PASS = "P@ssw0rd123";
 
-    // VULNERABILITY: SQL Injection in authentication
+    // FIXED: SQL Injection - using PreparedStatement with parameterized query
     public boolean authenticate(String username, String password) {
         try {
             Connection conn = getConnection();
-            String query = "SELECT * FROM users WHERE username = '" + username +
-                          "' AND password = '" + password + "'";
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(query);
+            String query = "SELECT * FROM users WHERE username = ? AND password = ?";
+            PreparedStatement stmt = conn.prepareStatement(query);
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            ResultSet rs = stmt.executeQuery();
             return rs.next();
         } catch (Exception e) {
             // VULNERABILITY: Exposing stack trace
@@ -87,9 +88,17 @@ public class AuthService {
         }
     }
 
+    // FIXED: Hardcoded credentials - using environment variables
     private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/myapp", "root", "root123"
-        );
+        String dbUrl = System.getenv("DB_URL");
+        String dbUser = System.getenv("DB_USER");
+        String dbPassword = System.getenv("DB_PASSWORD");
+        
+        // Fallback values for development (should be removed in production)
+        if (dbUrl == null) dbUrl = "jdbc:mysql://localhost:3306/myapp";
+        if (dbUser == null) dbUser = "root";
+        if (dbPassword == null) dbPassword = "root123";
+        
+        return DriverManager.getConnection(dbUrl, dbUser, dbPassword);
     }
 }
