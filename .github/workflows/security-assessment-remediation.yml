@@ -54,7 +54,7 @@ jobs:
         uses: anthropics/claude-code-action@beta
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
+          direct_prompt: |
             Perform a comprehensive Java security assessment of this codebase.
 
             Focus on:
@@ -191,7 +191,7 @@ jobs:
         uses: anthropics/claude-code-action@beta
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
+          direct_prompt: |
             Read the security assessment files security-report.feature and security-summary.json in the current directory.
 
             Your task is to FIX THE TOP 2-3 HIGHEST PRIORITY ISSUES from the report.
