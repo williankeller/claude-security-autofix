@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Vulnerable Java Application</name>
-    <description>Demo application with intentional security vulnerabilities for testing</description>
+    <description>Security testing demo application with intentional security vulnerabilities for testing</description>
 
     <properties>
         <maven.compiler.source>11</maven.compiler.source>
