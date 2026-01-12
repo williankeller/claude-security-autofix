@@ -1,0 +1,102 @@
+{
+  "assessment_date": "2026-01-12",
+  "total_issues": 41,
+  "critical": 20,
+  "high": 13,
+  "medium": 6,
+  "low": 2,
+  "by_category": {
+    "SQL Injection": 8,
+    "Command Injection": 3,
+    "Insecure Deserialization": 2,
+    "XML External Entity (XXE)": 2,
+    "Path Traversal": 3,
+    "Cross-Site Scripting (XSS)": 2,
+    "Hardcoded Credentials": 5,
+    "Weak Cryptography": 4,
+    "Weak Session Management": 1,
+    "Open Redirect": 1,
+    "Information Exposure": 8,
+    "Weak Password Policy": 1,
+    "Missing Rate Limiting": 1
+  },
+  "owasp_top_10_mapping": {
+    "A01_Broken_Access_Control": 4,
+    "A02_Cryptographic_Failures": 9,
+    "A03_Injection": 13,
+    "A04_Insecure_Design": 3,
+    "A05_Security_Misconfiguration": 5,
+    "A06_Vulnerable_Components": 1,
+    "A07_Authentication_Failures": 6,
+    "A08_Data_Integrity_Failures": 2,
+    "A09_Logging_Monitoring_Failures": 8,
+    "A10_SSRF": 0
+  },
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in AuthService.createUser",
+      "file": "src/main/java/com/example/service/AuthService.java",
+      "line": 43,
+      "priority": "CRITICAL",
+      "cwe": "CWE-89",
+      "impact": "Authentication bypass and data breach"
+    },
+    {
+      "title": "Command Injection in CommandService.pingHost", 
+      "file": "src/main/java/com/example/service/CommandService.java",
+      "line": 46,
+      "priority": "CRITICAL",
+      "cwe": "CWE-78",
+      "impact": "Remote code execution"
+    },
+    {
+      "title": "XML External Entity (XXE) in XmlService.parseXml",
+      "file": "src/main/java/com/example/service/XmlService.java", 
+      "line": 12,
+      "priority": "CRITICAL",
+      "cwe": "CWE-611",
+      "impact": "File disclosure and SSRF attacks"
+    }
+  ],
+  "remediation_priority": [
+    "Fix all SQL injection vulnerabilities (8 instances)",
+    "Fix command injection vulnerabilities (3 instances)", 
+    "Secure XML parsing to prevent XXE attacks (2 instances)",
+    "Fix insecure deserialization (2 instances)",
+    "Implement path traversal protection (3 instances)",
+    "Fix XSS vulnerabilities (2 instances)",
+    "Remove hardcoded credentials (5 instances)",
+    "Update cryptographic implementations (4 instances)",
+    "Stop logging sensitive data (8 instances)"
+  ],
+  "dependencies": {
+    "mysql-connector-java": {
+      "version": "8.0.28",
+      "status": "OUTDATED",
+      "risk": "HIGH", 
+      "note": "Version from 2022, multiple CVEs exist for older 8.0.x versions",
+      "recommendation": "Update to latest 8.0.x or 8.1.x version"
+    },
+    "javax.servlet-api": {
+      "version": "4.0.1",
+      "status": "STABLE",
+      "risk": "LOW",
+      "note": "Provided scope, version is adequate"
+    }
+  },
+  "compliance_impact": {
+    "PCI_DSS": "MAJOR - Credit card data logging violations",
+    "GDPR": "MODERATE - Personal data exposure risks", 
+    "OWASP_ASVS": "FAILS - Multiple L1 and L2 requirements not met",
+    "ISO_27001": "MODERATE - Information security controls missing"
+  },
+  "next_steps": [
+    "Immediately fix the 20 critical vulnerabilities",
+    "Implement input validation framework",
+    "Add security headers and CSRF protection",
+    "Implement proper logging without sensitive data",
+    "Update dependencies to latest secure versions",
+    "Add security unit tests for all fixes",
+    "Conduct penetration testing after remediation"
+  ]
+}
