@@ -1,0 +1,27 @@
+{
+  "total_issues": 15,
+  "critical": 6,
+  "high": 5,
+  "medium": 3,
+  "low": 2,
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in UserRepository findById method",
+      "file": "UserRepository.java",
+      "line": 18,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "Command Injection in CommandService executeCommand",
+      "file": "CommandService.java", 
+      "line": 9,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "Insecure Deserialization in SerializationService",
+      "file": "SerializationService.java",
+      "line": 9,
+      "priority": "CRITICAL"
+    }
+  ]
+}
