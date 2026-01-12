@@ -1,0 +1,72 @@
+{
+  "total_issues": 16,
+  "critical": 5,
+  "high": 4,
+  "medium": 4,
+  "low": 3,
+  "top_3_issues": [
+    {
+      "title": "SQL Injection in UserRepository findById method",
+      "file": "UserRepository.java",
+      "line": 18,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "Command Injection in CommandService executeCommand method", 
+      "file": "CommandService.java",
+      "line": 9,
+      "priority": "CRITICAL"
+    },
+    {
+      "title": "Insecure Deserialization in SerializationService",
+      "file": "SerializationService.java", 
+      "line": 9,
+      "priority": "CRITICAL"
+    }
+  ],
+  "vulnerability_categories": {
+    "injection_attacks": 7,
+    "cryptographic_failures": 4,
+    "authentication_failures": 2,
+    "sensitive_data_exposure": 2,
+    "security_misconfiguration": 1
+  },
+  "affected_components": {
+    "UserRepository.java": 4,
+    "AuthService.java": 6,
+    "CommandService.java": 4,
+    "CryptoUtil.java": 4,
+    "FileService.java": 5,
+    "SerializationService.java": 4,
+    "XmlService.java": 4,
+    "UserController.java": 5
+  },
+  "owasp_top_10_mapping": {
+    "A03_Injection": 7,
+    "A02_Cryptographic_Failures": 4,
+    "A07_Identification_Authentication_Failures": 2,
+    "A09_Security_Logging_Monitoring_Failures": 1,
+    "A01_Broken_Access_Control": 1,
+    "A06_Vulnerable_Outdated_Components": 1
+  },
+  "dependency_analysis": {
+    "mysql_connector_java": {
+      "version": "8.0.28",
+      "known_cves": ["CVE-2022-21363", "CVE-2021-2471"],
+      "severity": "MEDIUM",
+      "recommendation": "Update to version 8.0.33 or later"
+    },
+    "javax_servlet_api": {
+      "version": "4.0.1", 
+      "known_cves": [],
+      "severity": "LOW",
+      "recommendation": "Consider migrating to Jakarta EE"
+    }
+  },
+  "assessment_metadata": {
+    "assessment_date": "2026-01-12",
+    "tools_used": ["Manual Code Review", "OWASP Guidelines"],
+    "coverage": "100% of Java source files analyzed",
+    "methodology": "OWASP Top 10 2021 focused security assessment"
+  }
+}

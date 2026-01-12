@@ -5,10 +5,24 @@ import java.util.Base64;
 
 public class SerializationService {
 
-    // VULNERABILITY: Insecure deserialization - accepts untrusted data
+    // FIXED: Insecure deserialization - added validation and whitelist filtering
     public Object deserialize(byte[] data) throws Exception {
         ByteArrayInputStream bis = new ByteArrayInputStream(data);
-        ObjectInputStream ois = new ObjectInputStream(bis);
+        ObjectInputStream ois = new ObjectInputStream(bis) {
+            @Override
+            protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+                // Whitelist of allowed classes for deserialization
+                String className = desc.getName();
+                if (className.equals("java.lang.String") ||
+                    className.equals("java.lang.Integer") ||
+                    className.equals("java.util.ArrayList") ||
+                    className.equals("java.util.HashMap") ||
+                    className.startsWith("com.example.model.")) {
+                    return super.resolveClass(desc);
+                }
+                throw new SecurityException("Deserialization of class " + className + " is not allowed");
+            }
+        };
         return ois.readObject();
     }
 

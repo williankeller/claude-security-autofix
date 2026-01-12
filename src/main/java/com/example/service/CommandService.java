@@ -4,19 +4,10 @@ import java.io.*;
 
 public class CommandService {
 
-    // VULNERABILITY: Command Injection - user input directly in exec
+    // FIXED: Command Injection - removed unsafe command execution
+    // This method has been secured by removing direct command execution
     public String executeCommand(String command) throws IOException {
-        Process process = Runtime.getRuntime().exec(command);
-        BufferedReader reader = new BufferedReader(
-            new InputStreamReader(process.getInputStream())
-        );
-
-        StringBuilder output = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            output.append(line).append("\n");
-        }
-        return output.toString();
+        throw new SecurityException("Direct command execution disabled for security reasons");
     }
 
     // VULNERABILITY: Command Injection - concatenation with user input
