@@ -203,21 +203,27 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           direct_prompt: |
-            Read the security assessment files security-report.feature and security-summary.json in the current directory.
+            You are a security engineer fixing vulnerabilities in Java code.
 
-            Your task is to FIX THE TOP 2-3 HIGHEST PRIORITY ISSUES from the report.
+            STEP 1: Read the security report
+            - Read security-summary.json to see the top 3 priority issues
+            - Read security-report.feature for details on each vulnerability
 
-            Instructions:
-            1. Read security-summary.json to identify the top 3 issues
-            2. Read security-report.feature for detailed fix recommendations
-            3. Use the Edit tool to fix each issue by modifying the source code
-            4. Only fix issues you are confident about - don't introduce new bugs
-            5. Follow secure coding best practices
+            STEP 2: Fix the vulnerabilities by EDITING THE JAVA FILES
+            For each of the top 2-3 issues:
+            - Use the Edit tool to modify the actual Java source files in src/main/java/
+            - For SQL Injection: Change string concatenation to PreparedStatement
+            - For hardcoded credentials: Replace with environment variable references
+            - For weak crypto: Replace MD5/SHA1 with SHA-256 or stronger
 
-            After completing fixes, use the Write tool to create FIXES_APPLIED.md documenting what you fixed.
+            STEP 3: Document your fixes
+            - Use Write tool to create FIXES_APPLIED.md listing what you changed
 
-            IMPORTANT: Only fix 2-3 issues maximum. Quality over quantity.
-            You MUST use the Edit tool to modify the source files. Do not just describe the fixes - actually make them.
+            CRITICAL RULES:
+            - You MUST use the Edit tool on files in src/main/java/com/example/
+            - Do NOT create output.txt or any other analysis files
+            - Do NOT just describe fixes - actually EDIT the Java source files
+            - Make real code changes that fix the vulnerabilities
           timeout_minutes: 20
 
       - name: Debug - Check what changed
