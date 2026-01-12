@@ -7,18 +7,33 @@ import java.io.*;
 
 public class XmlService {
 
-    // VULNERABILITY: XXE - XML External Entity injection
+    // FIXED: XXE - XML External Entity injection prevention
     public Document parseXml(String xmlContent) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        // XXE vulnerable - no security features enabled
+        // Security fix: Disable XXE attacks by disabling external entity processing
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        
         DocumentBuilder builder = factory.newDocumentBuilder();
         InputSource is = new InputSource(new StringReader(xmlContent));
         return builder.parse(is);
     }
 
-    // VULNERABILITY: XXE via file input
+    // FIXED: XXE - XML External Entity injection prevention
     public Document parseXmlFile(String filepath) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        // Security fix: Disable XXE attacks by disabling external entity processing
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        
         DocumentBuilder builder = factory.newDocumentBuilder();
         return builder.parse(new File(filepath));
     }

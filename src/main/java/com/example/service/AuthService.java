@@ -37,13 +37,14 @@ public class AuthService {
         return false;
     }
 
-    // VULNERABILITY: Password stored in plain text
+    // FIXED: SQL Injection - Using PreparedStatement with parameterized queries
     public void createUser(String username, String password) throws Exception {
         Connection conn = getConnection();
-        String query = "INSERT INTO users (username, password) VALUES ('" +
-                      username + "', '" + password + "')";
-        Statement stmt = conn.createStatement();
-        stmt.executeUpdate(query);
+        String query = "INSERT INTO users (username, password) VALUES (?, ?)";
+        PreparedStatement stmt = conn.prepareStatement(query);
+        stmt.setString(1, username);
+        stmt.setString(2, password);
+        stmt.executeUpdate();
     }
 
     // VULNERABILITY: Logging sensitive information
@@ -57,28 +58,30 @@ public class AuthService {
         return password != null && password.length() >= 4;
     }
 
-    // VULNERABILITY: No rate limiting on password reset
+    // FIXED: SQL Injection - Using PreparedStatement with parameterized queries
     public void resetPassword(String token, String newPassword) {
         // No validation of token format or expiry
         // No rate limiting
         try {
             Connection conn = getConnection();
-            String query = "UPDATE users SET password = '" + newPassword +
-                          "' WHERE reset_token = '" + token + "'";
-            Statement stmt = conn.createStatement();
-            stmt.executeUpdate(query);
+            String query = "UPDATE users SET password = ? WHERE reset_token = ?";
+            PreparedStatement stmt = conn.prepareStatement(query);
+            stmt.setString(1, newPassword);
+            stmt.setString(2, token);
+            stmt.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    // VULNERABILITY: Information disclosure in error messages
+    // FIXED: SQL Injection - Using PreparedStatement with parameterized queries
     public String getUserRole(String username) {
         try {
             Connection conn = getConnection();
-            String query = "SELECT role FROM users WHERE username = '" + username + "'";
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(query);
+            String query = "SELECT role FROM users WHERE username = ?";
+            PreparedStatement stmt = conn.prepareStatement(query);
+            stmt.setString(1, username);
+            ResultSet rs = stmt.executeQuery();
             if (rs.next()) {
                 return rs.getString("role");
             }

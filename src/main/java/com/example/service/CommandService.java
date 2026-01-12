@@ -41,10 +41,21 @@ public class CommandService {
         return output.toString();
     }
 
-    // VULNERABILITY: Command Injection - concatenation with user input
+    // FIXED: Command Injection - Using ProcessBuilder with input validation
     public String pingHost(String hostname) throws IOException {
-        String command = "ping -c 4 " + hostname;
-        Process process = Runtime.getRuntime().exec(command);
+        // Security fix: Validate hostname and use ProcessBuilder
+        if (hostname == null || hostname.trim().isEmpty()) {
+            throw new IllegalArgumentException("Hostname cannot be null or empty");
+        }
+        
+        // Basic validation - only allow alphanumeric characters, dots, and hyphens
+        if (!hostname.matches("^[a-zA-Z0-9.-]+$")) {
+            throw new SecurityException("Invalid hostname format: " + hostname);
+        }
+        
+        // Use ProcessBuilder for safer command execution
+        ProcessBuilder pb = new ProcessBuilder("ping", "-c", "4", hostname);
+        Process process = pb.start();
 
         BufferedReader reader = new BufferedReader(
             new InputStreamReader(process.getInputStream())
