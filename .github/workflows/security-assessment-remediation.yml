@@ -41,8 +41,8 @@ jobs:
     needs: check-merged
     runs-on: ubuntu-latest
     outputs:
-      report_path: ${{ steps.assessment.outputs.report_path }}
-      issues_found: ${{ steps.assessment.outputs.issues_found }}
+      report_path: ${{ steps.save-report.outputs.report_path }}
+      issues_found: ${{ steps.save-report.outputs.issues_found }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -65,19 +65,17 @@ jobs:
             5. Authentication/Authorization issues
             6. Sensitive data exposure
 
-            After completing the assessment, create a prioritized list of issues.
+            After completing the assessment, you MUST use the Write tool to create two files:
 
-            OUTPUT FORMAT:
-            Return the findings as a Gherkin feature file with the following structure:
+            1. First, use the Write tool to create "security-report.feature" with the Gherkin report:
 
-            ```gherkin
             Feature: Security Assessment Report
               As a security engineer
               I want to identify and prioritize security vulnerabilities
               So that they can be remediated systematically
 
               # Priority: CRITICAL
-              @critical @cwe-89
+              @critical @cwe-XXX
               Scenario: [Issue Title]
                 Given the file "[file_path]" at line [line_number]
                 And the vulnerability type is "[vulnerability_type]"
@@ -85,16 +83,7 @@ jobs:
                 Then the risk is "[risk_description]"
                 And the recommended fix is "[fix_description]"
 
-              # Priority: HIGH
-              @high @cwe-xxx
-              Scenario: [Next Issue]
-                ...
-            ```
-
-            Prioritize issues in this order: CRITICAL > HIGH > MEDIUM > LOW
-
-            After the Gherkin output, provide a JSON summary:
-            ```json
+            2. Second, use the Write tool to create "security-summary.json" with:
             {
               "total_issues": N,
               "critical": N,
@@ -102,26 +91,57 @@ jobs:
               "medium": N,
               "low": N,
               "top_3_issues": [
-                {"title": "...", "file": "...", "line": N, "priority": "..."},
-                {"title": "...", "file": "...", "line": N, "priority": "..."},
                 {"title": "...", "file": "...", "line": N, "priority": "..."}
               ]
             }
-            ```
 
-            Save the full Gherkin report to: security-report.feature
-            Save the JSON summary to: security-summary.json
-          claude_args: "--allowedTools Read,Glob,Grep,Write,Task"
+            IMPORTANT: You MUST call the Write tool twice to create both files. Do not just output the content - actually write the files using the Write tool.
           timeout_minutes: 30
+
+      - name: Debug - List files after Claude
+        run: |
+          echo "=== Current directory ==="
+          pwd
+          echo "=== Files in current directory ==="
+          ls -la
+          echo "=== Looking for report files ==="
+          find . -name "*.feature" -o -name "security-*.json" 2>/dev/null || echo "No report files found"
+          echo "=== Execution file location ==="
+          echo "${{ steps.assessment.outputs.execution_file }}"
+          if [ -f "${{ steps.assessment.outputs.execution_file }}" ]; then
+            echo "=== Execution file contents (last 100 lines) ==="
+            tail -100 "${{ steps.assessment.outputs.execution_file }}"
+          fi
+
+      - name: Save report from Claude output
+        id: save-report
+        run: |
+          # Check if files were created by Claude
+          if [ -f "security-report.feature" ] && [ -f "security-summary.json" ]; then
+            echo "Files created successfully by Claude"
+            ISSUES=$(cat security-summary.json | jq -r '.total_issues')
+            echo "issues_found=$ISSUES" >> $GITHUB_OUTPUT
+            echo "report_path=security-report.feature" >> $GITHUB_OUTPUT
+          else
+            echo "Files not found - Claude may not have written them"
+            echo "issues_found=0" >> $GITHUB_OUTPUT
+            echo "report_path=" >> $GITHUB_OUTPUT
+
+            # Create placeholder files for debugging
+            echo "Report files were not created by Claude Code" > security-report.feature
+            echo '{"total_issues": 0, "critical": 0, "high": 0, "medium": 0, "low": 0, "top_3_issues": [], "error": "Claude did not write files"}' > security-summary.json
+          fi
 
       - name: Upload Assessment Report
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: security-assessment-report
           path: |
             security-report.feature
             security-summary.json
           retention-days: 30
+          if-no-files-found: warn
 
       - name: Display Assessment Summary
         run: |
@@ -129,33 +149,19 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f security-summary.json ]; then
             echo "### Summary" >> $GITHUB_STEP_SUMMARY
-            cat security-summary.json | jq -r '"- Total Issues: \(.total_issues)\n- Critical: \(.critical)\n- High: \(.high)\n- Medium: \(.medium)\n- Low: \(.low)"' >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### Top 3 Issues to Fix" >> $GITHUB_STEP_SUMMARY
-            cat security-summary.json | jq -r '.top_3_issues[] | "- **\(.priority)**: \(.title) (\(.file):\(.line))"' >> $GITHUB_STEP_SUMMARY
+            cat security-summary.json | jq -r '"- Total Issues: \(.total_issues // 0)\n- Critical: \(.critical // 0)\n- High: \(.high // 0)\n- Medium: \(.medium // 0)\n- Low: \(.low // 0)"' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Could not parse summary" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Full Gherkin Report" >> $GITHUB_STEP_SUMMARY
           echo '```gherkin' >> $GITHUB_STEP_SUMMARY
-          cat security-report.feature >> $GITHUB_STEP_SUMMARY || echo "Report not found" >> $GITHUB_STEP_SUMMARY
+          cat security-report.feature >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Report not found" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-
-      - name: Set outputs
-        id: set-outputs
-        run: |
-          if [ -f security-summary.json ]; then
-            ISSUES=$(cat security-summary.json | jq -r '.total_issues')
-            echo "issues_found=$ISSUES" >> $GITHUB_OUTPUT
-          else
-            echo "issues_found=0" >> $GITHUB_OUTPUT
-          fi
-          echo "report_path=security-report.feature" >> $GITHUB_OUTPUT
 
   # Job 2: Remediation - Fix top issues and create PR
   remediation:
     needs: security-assessment
     runs-on: ubuntu-latest
-    if: needs.security-assessment.outputs.issues_found != '0'
+    if: needs.security-assessment.outputs.issues_found != '0' && needs.security-assessment.outputs.issues_found != ''
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -186,39 +192,20 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
-            You have a security assessment report in security-report.feature and security-summary.json.
+            Read the security assessment files security-report.feature and security-summary.json in the current directory.
 
             Your task is to FIX THE TOP 2-3 HIGHEST PRIORITY ISSUES from the report.
 
             Instructions:
             1. Read security-summary.json to identify the top 3 issues
             2. Read security-report.feature for detailed fix recommendations
-            3. Fix each issue by modifying the source code
+            3. Use the Edit tool to fix each issue by modifying the source code
             4. Only fix issues you are confident about - don't introduce new bugs
             5. Follow secure coding best practices
-            6. Maintain existing code style and patterns
 
-            For each fix:
-            - Make the minimal necessary change
-            - Add a brief comment explaining the security fix if not obvious
-            - Ensure the fix doesn't break functionality
-
-            After completing fixes, create a file called FIXES_APPLIED.md with:
-            ```markdown
-            # Security Fixes Applied
-
-            ## Fix 1: [Issue Title]
-            - **File**: [file_path]
-            - **Line**: [original_line_number]
-            - **Vulnerability**: [CWE-XXX: Description]
-            - **Change**: [Brief description of the fix]
-
-            ## Fix 2: [Issue Title]
-            ...
-            ```
+            After completing fixes, use the Write tool to create FIXES_APPLIED.md documenting what you fixed.
 
             IMPORTANT: Only fix 2-3 issues maximum. Quality over quantity.
-          claude_args: "--allowedTools Read,Glob,Grep,Edit,Write,Task"
           timeout_minutes: 20
 
       - name: Check for changes
@@ -255,15 +242,11 @@ jobs:
 
           gh pr create \
             --title "fix(security): Automated security remediation" \
-            --body "$(cat <<'EOF'
-          ## Summary
+            --body "## Summary
           This PR contains automated security fixes identified by Claude Code security assessment.
 
           ## Fixes Applied
-          $FIXES_CONTENT
-
-          ## Assessment Report
-          See the workflow run for the full security assessment in Gherkin format.
+          ${FIXES_CONTENT}
 
           ## Review Checklist
           - [ ] Verify each fix doesn't break functionality
@@ -271,10 +254,7 @@ jobs:
           - [ ] Run tests to confirm behavior
 
           ---
-          > This PR was automatically generated by the Security Assessment & Remediation workflow.
-          > On approval and merge, another assessment cycle will run to identify remaining issues.
-          EOF
-          )" \
+          > This PR was automatically generated by the Security Assessment & Remediation workflow." \
             --base main \
             --head ${{ steps.branch.outputs.branch_name }}
 
@@ -292,10 +272,12 @@ jobs:
   no-issues:
     needs: security-assessment
     runs-on: ubuntu-latest
-    if: needs.security-assessment.outputs.issues_found == '0'
+    if: needs.security-assessment.outputs.issues_found == '0' || needs.security-assessment.outputs.issues_found == ''
     steps:
       - name: Report clean status
         run: |
-          echo "## No Security Issues Found" >> $GITHUB_STEP_SUMMARY
-          echo "The security assessment found no issues to remediate." >> $GITHUB_STEP_SUMMARY
-          echo "Great job maintaining secure code!" >> $GITHUB_STEP_SUMMARY
+          echo "## Security Assessment Status" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "No actionable security issues were found or the assessment could not complete." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Check the security-assessment job logs for more details." >> $GITHUB_STEP_SUMMARY
