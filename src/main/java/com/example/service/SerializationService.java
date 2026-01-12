@@ -2,22 +2,63 @@ package com.example.service;
 
 import java.io.*;
 import java.util.Base64;
+import java.util.Arrays;
+import java.util.List;
 
 public class SerializationService {
 
-    // VULNERABILITY: Insecure deserialization - accepts untrusted data
+    // Whitelist of allowed classes for safe deserialization
+    private static final List<String> ALLOWED_CLASSES = Arrays.asList(
+        "java.lang.String",
+        "java.lang.Integer", 
+        "java.lang.Long",
+        "java.lang.Double",
+        "java.util.ArrayList",
+        "java.util.HashMap",
+        "com.example.model.SafeDataModel"  // Add your safe model classes here
+    );
+
+    // FIXED: Insecure deserialization - Using object input filtering
     public Object deserialize(byte[] data) throws Exception {
         ByteArrayInputStream bis = new ByteArrayInputStream(data);
-        ObjectInputStream ois = new ObjectInputStream(bis);
+        SafeObjectInputStream ois = new SafeObjectInputStream(bis);
         return ois.readObject();
     }
+    
+    // Safe ObjectInputStream that validates class types
+    private class SafeObjectInputStream extends ObjectInputStream {
+        public SafeObjectInputStream(InputStream in) throws IOException {
+            super(in);
+        }
+        
+        @Override
+        protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+            String className = desc.getName();
+            
+            // Check if the class is in our whitelist
+            if (!isClassAllowed(className)) {
+                throw new SecurityException("Deserialization of class not allowed: " + className);
+            }
+            
+            return super.resolveClass(desc);
+        }
+        
+        private boolean isClassAllowed(String className) {
+            // Allow primitive arrays and basic types
+            if (className.startsWith("[") || className.startsWith("java.lang.") && 
+                (className.endsWith("String") || className.endsWith("Integer") || 
+                 className.endsWith("Long") || className.endsWith("Double"))) {
+                return true;
+            }
+            
+            return ALLOWED_CLASSES.contains(className);
+        }
+    }
 
-    // VULNERABILITY: Deserializing user-controlled Base64 data
+    // FIXED: Deserializing user-controlled Base64 data with safety checks
     public Object deserializeFromBase64(String base64Data) throws Exception {
         byte[] data = Base64.getDecoder().decode(base64Data);
-        ByteArrayInputStream bis = new ByteArrayInputStream(data);
-        ObjectInputStream ois = new ObjectInputStream(bis);
-        return ois.readObject();
+        return deserialize(data); // Uses the safe deserialize method
     }
 
     // VULNERABILITY: Deserializing from file without validation
