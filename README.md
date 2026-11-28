@@ -1,6 +1,14 @@
-# Claude Code Security Assessment & Remediation
+# claude-security-autofix
 
-Automated security assessment and remediation workflow using Claude Code and GitHub Actions. This project demonstrates a continuous security improvement loop that scans code for vulnerabilities and automatically fixes them.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+A GitHub Actions workflow in which Claude Code scans a Java codebase for vulnerabilities after every merge, fixes the top issues, checks that the fixes compile, and opens a PR for human review.
+
+> [!WARNING]
+> The Java code in `src/` is **intentionally vulnerable** (SQL injection, XXE, weak crypto, hardcoded credentials, and more), so the workflow has something to find and fix. It is demo code: never deploy it or copy it into a real project.
+
+> [!NOTE]
+> This is a community project and is not affiliated with or endorsed by Anthropic. It uses the official [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action).
 
 ## Overview
 
@@ -20,6 +28,11 @@ PR Merged to main
 └──────────────────────────────┘
        ↓
 ┌──────────────────────────────┐
+│  Compile Gate                │ ← mvn compile must pass,
+│  (mvn compile)               │   or no PR is opened
+└──────────────────────────────┘
+       ↓
+┌──────────────────────────────┐
 │  Create Pull Request         │ ← New PR with security fixes
 │  (FIXES_APPLIED.md)          │   and detailed documentation
 └──────────────────────────────┘
@@ -32,6 +45,7 @@ Tech Lead Reviews PR → Approves/Merges → Loop continues
 - **Automated Security Scanning**: Java security assessment on every PR merge
 - **Prioritized Reports**: Issues in Gherkin format, categorized as CRITICAL/HIGH/MEDIUM/LOW
 - **Automated Code Fixes**: Claude Code edits source files to fix vulnerabilities
+- **Compile Gate**: Fixes must pass `mvn compile` before a PR is opened
 - **Detailed Documentation**: Each fix documented with before/after code examples
 - **PR-based Workflow**: All changes go through PR review
 - **Continuous Loop**: Merging fixes triggers the next assessment cycle
@@ -105,7 +119,8 @@ The workflow runs automatically when:
 - Fixes the top 2-3 highest priority issues
 - Edits actual Java source files (not just descriptions)
 - Creates `FIXES_APPLIED.md` with detailed documentation
-- Opens a PR targeting `main`
+- Runs `mvn compile` and stops if the fixes don't build
+- Commits to a `claude/security-autofix-<run_id>` branch and opens a PR targeting `main`
 
 ## Report Formats
 
@@ -145,18 +160,25 @@ Feature: Security Assessment Report
 
 ## Action Configuration
 
-The workflow uses `anthropics/claude-code-action@beta` with these key parameters:
+The workflow uses `anthropics/claude-code-action@v1`:
 
 ```yaml
-- uses: anthropics/claude-code-action@beta
-  with:
-    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-    direct_prompt: |
-      # Your prompt here
-    timeout_minutes: 30
+jobs:
+  remediation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30          # job-level; replaces the old timeout_minutes input
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |              # replaces direct_prompt; a prompt means automation mode
+            # Your prompt here
+          claude_args: |         # CLI flags replace allowed_tools / max_turns / model
+            --allowedTools "Read,Glob,Grep,Edit,Write"
+            --max-turns 40
 ```
 
-**Important**: Use `direct_prompt` (not `prompt`) for workflow_dispatch and non-PR-comment triggers.
+Migrating from `@beta`: `direct_prompt` is now `prompt`. `timeout_minutes` moves to the job's `timeout-minutes`. `allowed_tools`, `max_turns` and `model` move into `claude_args`. `mode` is gone (the action detects it). See the [migration guide](https://github.com/anthropics/claude-code-action/blob/main/docs/migration-guide.md).
 
 ## File Structure
 
@@ -174,6 +196,7 @@ The workflow uses `anthropics/claude-code-action@beta` with these key parameters
 │       └── util/
 ├── CLAUDE.md              # Instructions for Claude Code
 ├── FIXES_APPLIED.md       # Auto-generated fix documentation
+├── LICENSE                # MIT
 ├── pom.xml                # Maven configuration
 └── README.md              # This file
 ```
@@ -208,8 +231,12 @@ The Gherkin output is designed for easy Jira integration:
 - Check that the target branch is `main`
 
 ### Claude doesn't write files
-- Use `direct_prompt` instead of `prompt`
-- The action auto-detects mode, don't set `mode: agent`
+- Make sure you are on `@v1` and use `prompt` (`direct_prompt` was removed from `@beta`)
+- Don't set `mode`; the action detects it automatically
+- Check that `claude_args` allows the tools you need (e.g. `--allowedTools "Edit,Write"`)
+
+### Compile gate fails
+- Claude's fix didn't build. Read the `Verify fixes compile` step log. No PR is opened, so nothing broken reaches `main`
 
 ### Push authentication fails
 - Set remote URL with token: `https://x-access-token:${GITHUB_TOKEN}@github.com/...`
@@ -220,10 +247,12 @@ The Gherkin output is designed for easy Jira integration:
 - Ensure workflow has `pull-requests: write` permission
 
 ### No commits between branches
-- Don't create your own branch before Claude runs
-- Let Claude Code Action manage its own branch
-- Detect the current branch after Claude runs
+- Claude made no edits under `src/`. Check the remediation step log and the downloaded assessment report
+
+## Security considerations
+
+The agent reads repository code while it has write access, so a malicious comment or string in the code could try to steer it (prompt injection). This workflow limits that risk in three ways: tools are restricted through `--allowedTools`, it triggers only on merged PRs (not `pull_request_target`), and every fix goes through a PR that a human must review. Don't enable auto-merge on these PRs.
 
 ## License
 
-MIT
+[MIT](LICENSE)
