@@ -4,41 +4,29 @@
 
 A GitHub Actions workflow in which Claude Code scans a Java codebase for vulnerabilities after every merge, fixes the top issues, checks that the fixes compile, and opens a PR for human review.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
+    <img alt="The loop: PR merged, Claude scans for OWASP Top 10 issues, fixes the top 3, mvn compile gate passes, a PR opens for human review, and merging that PR starts the next cycle" src="docs/images/loop-light.svg" width="100%">
+  </picture>
+</p>
+
 > [!WARNING]
 > The Java code in `src/` is **intentionally vulnerable** (SQL injection, XXE, weak crypto, hardcoded credentials, and more), so the workflow has something to find and fix. It is demo code: never deploy it or copy it into a real project.
 
 > [!NOTE]
 > This is a community project and is not affiliated with or endorsed by Anthropic. It uses the official [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action).
 
-## Overview
+## What it produces
 
-This workflow creates a continuous security improvement loop:
+Here's a real fix from [PR #11](https://github.com/williankeller/claude-security-autofix/pull/11), which the workflow opened by itself after a merge. Claude found SQL injection in `AuthService.authenticate()` and replaced the string-built query with a `PreparedStatement`:
 
-```
-PR Merged to main
-       ↓
-┌──────────────────────────────┐
-│  Security Assessment         │ ← Claude Code scans codebase
-│  (Gherkin Report + JSON)     │   for OWASP Top 10 vulnerabilities
-└──────────────────────────────┘
-       ↓
-┌──────────────────────────────┐
-│  Automated Remediation       │ ← Claude Code fixes top 2-3 issues
-│  (Edit source files)         │   using Edit tool
-└──────────────────────────────┘
-       ↓
-┌──────────────────────────────┐
-│  Compile Gate                │ ← mvn compile must pass,
-│  (mvn compile)               │   or no PR is opened
-└──────────────────────────────┘
-       ↓
-┌──────────────────────────────┐
-│  Create Pull Request         │ ← New PR with security fixes
-│  (FIXES_APPLIED.md)          │   and detailed documentation
-└──────────────────────────────┘
-       ↓
-Tech Lead Reviews PR → Approves/Merges → Loop continues
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pr11-diff-dark.png">
+  <img alt="Diff from PR #11: string-concatenated SQL query in AuthService replaced with a PreparedStatement and setString parameters" src="docs/images/pr11-diff-light.png" width="100%">
+</picture>
+
+The same PR also fixed command injection in `CommandService` and insecure deserialization in `SerializationService`, and included a `FIXES_APPLIED.md` with before/after code for each fix.
 
 ## Features
 
