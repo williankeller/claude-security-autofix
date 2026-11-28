@@ -40,6 +40,7 @@ jobs:
   security-assessment:
     needs: check-merged
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       report_path: ${{ steps.save-report.outputs.report_path }}
       issues_found: ${{ steps.save-report.outputs.issues_found }}
@@ -51,10 +52,10 @@ jobs:
 
       - name: Run Security Assessment with Claude Code
         id: assessment
-        uses: anthropics/claude-code-action@beta
+        uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          direct_prompt: |
+          prompt: |
             Perform a comprehensive Java security assessment of this codebase.
 
             Focus on:
@@ -96,7 +97,9 @@ jobs:
             }
 
             IMPORTANT: You MUST call the Write tool twice to create both files. Do not just output the content - actually write the files using the Write tool.
-          timeout_minutes: 30
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Write"
+            --max-turns 40
 
       - name: Debug - List files after Claude
         run: |
@@ -161,6 +164,7 @@ jobs:
   remediation:
     needs: security-assessment
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: needs.security-assessment.outputs.issues_found != '0' && needs.security-assessment.outputs.issues_found != ''
     steps:
       - name: Checkout repository
@@ -192,10 +196,10 @@ jobs:
 
       - name: Run Remediation with Claude Code
         id: remediation
-        uses: anthropics/claude-code-action@beta
+        uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          direct_prompt: |
+          prompt: |
             You are a security engineer fixing vulnerabilities in Java code.
 
             STEP 1: Read the security report
@@ -217,71 +221,77 @@ jobs:
             - Do NOT create output.txt or any other analysis files
             - Do NOT just describe fixes - actually EDIT the Java source files
             - Make real code changes that fix the vulnerabilities
-          timeout_minutes: 20
+            - Do NOT commit, push, or create branches; the workflow handles that
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Edit,Write"
+            --max-turns 40
 
-      - name: Debug - Check what changed
-        id: debug
-        run: |
-          echo "=== Current branch ==="
-          CURRENT_BRANCH=$(git branch --show-current)
-          echo "Branch: $CURRENT_BRANCH"
-          echo "branch_name=$CURRENT_BRANCH" >> $GITHUB_OUTPUT
-          echo "=== Git status ==="
-          git status
-          echo "=== Git log (last 3 commits) ==="
-          git log --oneline -3
-          echo "=== Looking for FIXES_APPLIED.md ==="
-          cat FIXES_APPLIED.md || echo "FIXES_APPLIED.md not found"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
 
-      - name: Check for changes vs main
+      # Gate: never open a PR with fixes that don't compile
+      - name: Verify fixes compile
+        run: mvn -B -q compile
+
+      - name: Commit fixes to a branch
         id: changes
         run: |
+          # Works whether or not the action already created a branch/commit
           CURRENT_BRANCH=$(git branch --show-current)
-          if [ "$CURRENT_BRANCH" != "main" ] && [ -n "$(git log main..$CURRENT_BRANCH --oneline)" ]; then
-            echo "has_changes=true" >> $GITHUB_OUTPUT
-            echo "Found commits on branch $CURRENT_BRANCH"
+          if [ "$CURRENT_BRANCH" = "main" ]; then
+            CURRENT_BRANCH="claude/security-autofix-${{ github.run_id }}"
+            git checkout -b "$CURRENT_BRANCH"
+          fi
+          # Only stage source fixes and the fix log, never the downloaded reports
+          git add src/
+          [ -f FIXES_APPLIED.md ] && git add FIXES_APPLIED.md
+          if ! git diff --cached --quiet; then
+            git commit -m "fix(security): automated remediation from run ${{ github.run_id }}"
+          fi
+          echo "branch_name=$CURRENT_BRANCH" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git log origin/main..HEAD --oneline)" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            git log origin/main..HEAD --oneline
           else
-            echo "has_changes=false" >> $GITHUB_OUTPUT
-            echo "No new commits found"
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No fixes were made"
           fi
 
       - name: Push branch
         if: steps.changes.outputs.has_changes == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.changes.outputs.branch_name }}
         run: |
-          CURRENT_BRANCH=$(git branch --show-current)
-          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git
-          git push origin $CURRENT_BRANCH
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+          git push origin "$BRANCH"
 
       - name: Create Pull Request
         if: steps.changes.outputs.has_changes == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.changes.outputs.branch_name }}
         run: |
-          # Read the fixes applied for PR body
-          FIXES_CONTENT=""
-          if [ -f FIXES_APPLIED.md ]; then
-            FIXES_CONTENT=$(cat FIXES_APPLIED.md)
-          fi
-
-          gh pr create \
-            --title "fix(security): Automated security remediation" \
-            --body "## Summary
-          This PR contains automated security fixes identified by Claude Code security assessment.
-
-          ## Fixes Applied
-          ${FIXES_CONTENT}
-
-          ## Review Checklist
-          - [ ] Verify each fix doesn't break functionality
-          - [ ] Ensure no new security issues introduced
-          - [ ] Run tests to confirm behavior
-
-          ---
-          > This PR was automatically generated by the Security Assessment & Remediation workflow." \
-            --base main \
-            --head ${{ steps.debug.outputs.branch_name }}
+          {
+            echo "## Summary"
+            echo "Automated security fixes from the Claude Code security assessment. The fixes compile (\`mvn compile\` passed in CI)."
+            echo
+            echo "## Fixes Applied"
+            [ -f FIXES_APPLIED.md ] && cat FIXES_APPLIED.md
+            echo
+            echo "## Review Checklist"
+            echo "- [ ] Verify each fix doesn't break functionality"
+            echo "- [ ] Ensure no new security issues introduced"
+            echo "- [ ] Run tests to confirm behavior"
+            echo
+            echo "---"
+            echo "> Generated by the Security Assessment & Remediation workflow."
+          } > pr-body.md
+          gh pr create             --title "fix(security): Automated security remediation"             --body-file pr-body.md             --base main             --head "$BRANCH"
 
       - name: Summary
         run: |
