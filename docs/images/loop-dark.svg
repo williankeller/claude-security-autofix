@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 960 146" width="960" height="146" role="img" aria-label="Loop: PR merged, Claude scans, fixes top 3 issues, mvn compile gate, opens a PR for human review, merging starts the next cycle">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.t{font-size:15px;font-weight:600;fill:#f0f6fc}
+.c{font-size:12.5px;fill:#9198a1}
+.box{fill:#151b23;stroke:#3d444d;stroke-width:1.5}
+.ln{stroke:#3d444d;stroke-width:2;fill:none}
+.loop{stroke:#3d444d;stroke-width:1.5;fill:none;stroke-dasharray:5 5}
+.lbl{font-size:12px;fill:#9198a1;font-style:italic}
+@keyframes n0{0%,4.38%{fill:#151b23;stroke:#3d444d}
+7.50%,97.50%{fill:#0d2240;stroke:#4493f8}103.75%,100%{fill:#151b23;stroke:#3d444d}}
+#b0{animation:n0 8.0s linear infinite}@keyframes n1{0%,21.88%{fill:#151b23;stroke:#3d444d}
+25.00%,97.50%{fill:#0d2240;stroke:#4493f8}103.75%,100%{fill:#151b23;stroke:#3d444d}}
+#b1{animation:n1 8.0s linear infinite}@keyframes n2{0%,39.38%{fill:#151b23;stroke:#3d444d}
+42.50%,97.50%{fill:#0d2240;stroke:#4493f8}103.75%,100%{fill:#151b23;stroke:#3d444d}}
+#b2{animation:n2 8.0s linear infinite}@keyframes n3{0%,56.87%{fill:#151b23;stroke:#3d444d}
+60.00%,97.50%{fill:#12261e;stroke:#3fb950}103.75%,100%{fill:#151b23;stroke:#3d444d}}
+#b3{animation:n3 8.0s linear infinite}@keyframes n4{0%,74.37%{fill:#151b23;stroke:#3d444d}
+77.50%,97.50%{fill:#12261e;stroke:#3fb950}103.75%,100%{fill:#151b23;stroke:#3d444d}}
+#b4{animation:n4 8.0s linear infinite}</style>
+<rect id="b0" class="box" x="22" y="62" width="148" height="60" rx="10"/>
+<text class="t" x="96" y="89" text-anchor="middle">PR merged</text>
+<text class="c" x="96" y="109" text-anchor="middle">into main</text>
+<line class="ln" x1="172" y1="92" x2="208" y2="92"/>
+<path d="M202,87 L210,92 L202,97" class="ln"/>
+<rect id="b1" class="box" x="214" y="62" width="148" height="60" rx="10"/>
+<text class="t" x="288" y="89" text-anchor="middle">Claude scans</text>
+<text class="c" x="288" y="109" text-anchor="middle">OWASP Top 10</text>
+<line class="ln" x1="364" y1="92" x2="400" y2="92"/>
+<path d="M394,87 L402,92 L394,97" class="ln"/>
+<rect id="b2" class="box" x="406" y="62" width="148" height="60" rx="10"/>
+<text class="t" x="480" y="89" text-anchor="middle">Fixes top 3</text>
+<text class="c" x="480" y="109" text-anchor="middle">edits src/</text>
+<line class="ln" x1="556" y1="92" x2="592" y2="92"/>
+<path d="M586,87 L594,92 L586,97" class="ln"/>
+<rect id="b3" class="box" x="598" y="62" width="148" height="60" rx="10"/>
+<text class="t" x="672" y="89" text-anchor="middle">mvn compile</text>
+<text class="c" x="672" y="109" text-anchor="middle">gate passes</text>
+<line class="ln" x1="748" y1="92" x2="784" y2="92"/>
+<path d="M778,87 L786,92 L778,97" class="ln"/>
+<rect id="b4" class="box" x="790" y="62" width="148" height="60" rx="10"/>
+<text class="t" x="864" y="89" text-anchor="middle">Opens a PR</text>
+<text class="c" x="864" y="109" text-anchor="middle">human reviews</text>
+<path class="loop" d="M864,124 C864,192 96,192 96,124"/>
+<path d="M91,132 L96,124 L101,132" class="ln" style="stroke-width:1.5"/>
+<text class="lbl" x="480.0" y="184" text-anchor="middle">merging the fix PR starts the next cycle</text>
+<circle r="5" fill="#4493f8" cx="0" cy="0" opacity="0">
+  <animateMotion dur="8.0s" repeatCount="indefinite" path="M174,92 L206,92" keyPoints="0;0;1;1" keyTimes="0;0.0750;0.2125;1" calcMode="linear"/>
+  <animate attributeName="opacity" dur="8.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0750;0.0850;0.2025;0.2125;1"/>
+</circle>
+<circle r="5" fill="#4493f8" cx="0" cy="0" opacity="0">
+  <animateMotion dur="8.0s" repeatCount="indefinite" path="M366,92 L398,92" keyPoints="0;0;1;1" keyTimes="0;0.2500;0.3875;1" calcMode="linear"/>
+  <animate attributeName="opacity" dur="8.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2500;0.2600;0.3775;0.3875;1"/>
+</circle>
+<circle r="5" fill="#3fb950" cx="0" cy="0" opacity="0">
+  <animateMotion dur="8.0s" repeatCount="indefinite" path="M558,92 L590,92" keyPoints="0;0;1;1" keyTimes="0;0.4250;0.5625;1" calcMode="linear"/>
+  <animate attributeName="opacity" dur="8.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.4250;0.4350;0.5525;0.5625;1"/>
+</circle>
+<circle r="5" fill="#3fb950" cx="0" cy="0" opacity="0">
+  <animateMotion dur="8.0s" repeatCount="indefinite" path="M750,92 L782,92" keyPoints="0;0;1;1" keyTimes="0;0.6000;0.7375;1" calcMode="linear"/>
+  <animate attributeName="opacity" dur="8.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6000;0.6100;0.7275;0.7375;1"/>
+</circle>
+</svg>
