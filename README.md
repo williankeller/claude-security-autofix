@@ -17,6 +17,8 @@ A GitHub Actions workflow in which Claude Code scans a Java codebase for vulnera
 > [!NOTE]
 > This is a community project and is not affiliated with or endorsed by Anthropic. It uses the official [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action).
 
+**[→ Install it in your own repo](#install-it-in-your-own-repo)** in five steps: copy one workflow file, add a secret, set permissions, adapt paths, run.
+
 ## What it produces
 
 Here's a real fix from [PR #11](https://github.com/williankeller/claude-security-autofix/pull/11), which the workflow opened by itself after a merge. Claude found SQL injection in `AuthService.authenticate()` and replaced the string-built query with a `PreparedStatement`:
@@ -51,27 +53,62 @@ The workflow can automatically fix common Java vulnerabilities:
 | Hardcoded Credentials | Environment variable references |
 | XSS | Input sanitization and encoding |
 
-## Setup
+## Install it in your own repo
 
-### 1. Add Anthropic API Key
+The workflow is one file. You copy it into your repository, give it an API key and the right permissions, and point it at your code. Everything below can be done from your repo's root with the [GitHub CLI](https://cli.github.com/); the web UI steps are listed too.
 
-Add your Anthropic API key as a repository secret:
+### 1. Copy the workflow file
 
-1. Go to **Settings** → **Secrets and variables** → **Actions**
-2. Click **New repository secret**
-3. Name: `ANTHROPIC_API_KEY`
-4. Value: Your Anthropic API key
+```bash
+mkdir -p .github/workflows
+curl -fsSL -o .github/workflows/security-assessment-remediation.yml   https://raw.githubusercontent.com/williankeller/claude-security-autofix/main/.github/workflows/security-assessment-remediation.yml
+```
 
-### 2. Configure Permissions
+Optionally copy [`CLAUDE.md`](CLAUDE.md) as well. It gives Claude the fix patterns it uses (PreparedStatement, ProcessBuilder allowlists, and so on). Trim it to fit your project.
 
-1. Go to **Settings** → **Actions** → **General**
-2. Under "Workflow permissions":
-   - Select **Read and write permissions**
-   - Check **Allow GitHub Actions to create and approve pull requests**
+### 2. Add your Anthropic API key as a secret
 
-### 3. Add Your Source Code
+```bash
+gh secret set ANTHROPIC_API_KEY   # paste your key when prompted
+```
 
-Add your Java source code to this repository. The workflow will analyze whatever code exists in the repo.
+Or in the web UI: **Settings → Secrets and variables → Actions → New repository secret**, name `ANTHROPIC_API_KEY`. Get a key from the [Anthropic Console](https://console.anthropic.com/).
+
+### 3. Let Actions push branches and open PRs
+
+```bash
+gh api -X PUT "repos/{owner}/{repo}/actions/permissions/workflow"   -f default_workflow_permissions=write -F can_approve_pull_request_reviews=true
+```
+
+Or in the web UI: **Settings → Actions → General → Workflow permissions**, select **Read and write permissions** and check **Allow GitHub Actions to create and approve pull requests**. In an organization, these settings may be locked at the org level, and an admin has to allow them.
+
+### 4. Adapt it to your project
+
+The workflow is set up for this demo's Maven project. Check these lines in the workflow file:
+
+| What | Where in the workflow | Change it to |
+|---|---|---|
+| Source path | Remediation prompt: `src/main/java/com/example/` | Your source folder |
+| Files to commit | `git add src/` in **Commit fixes to a branch** | Your source folder |
+| Java version | `java-version: '11'` in **Set up Java** | Your project's version |
+| Compile gate | `mvn -B -q compile` | Your build command, e.g. `./gradlew compileJava` |
+| Default branch | `branches: [main]`, `--base main`, `origin/main` | Your default branch, if it isn't `main` |
+
+The assessment prompt is written for Java. For another language, change the focus list in both prompts and replace **Set up Java** and the compile gate with that language's setup and build steps.
+
+### 5. Run it once
+
+```bash
+git add .github/workflows/security-assessment-remediation.yml CLAUDE.md
+git commit -m "ci: add Claude security autofix workflow"
+git push
+gh workflow run security-assessment-remediation.yml
+```
+
+The run uploads the report as an artifact, shows a summary on the run page, and, if it fixed something that compiles, opens a PR on a `claude/security-autofix-<run_id>` branch. After that, it runs again each time a PR is merged into your default branch.
+
+> [!TIP]
+> Each run calls the Claude API twice (assessment and remediation), and those calls are billed to your key. If you'd rather run it on demand only, delete the `pull_request:` trigger and keep `workflow_dispatch`.
 
 ## Usage
 
