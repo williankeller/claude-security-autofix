@@ -57,16 +57,22 @@ public class AuthService {
         return password != null && password.length() >= 4;
     }
 
+    // FIXED: SQL Injection - Using PreparedStatement with parameterized queries
     // VULNERABILITY: No rate limiting on password reset
     public void resetPassword(String token, String newPassword) {
-        // No validation of token format or expiry
+        // Ignore missing/blank tokens so an empty value can never match rows
+        // (silent return keeps the existing no-exception contract for callers)
+        if (token == null || token.trim().isEmpty() || newPassword == null) {
+            return;
+        }
+        // No validation of token expiry
         // No rate limiting
-        try {
-            Connection conn = getConnection();
-            String query = "UPDATE users SET password = '" + newPassword +
-                          "' WHERE reset_token = '" + token + "'";
-            Statement stmt = conn.createStatement();
-            stmt.executeUpdate(query);
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                 "UPDATE users SET password = ? WHERE reset_token = ?")) {
+            stmt.setString(1, newPassword);
+            stmt.setString(2, token);
+            stmt.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
         }

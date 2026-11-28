@@ -58,21 +58,14 @@ public class CommandService {
         return output.toString();
     }
 
-    // VULNERABILITY: Command Injection via shell
+    // FIXED: Command Injection via shell - no shell or subprocess is spawned.
+    // The method only echoed its input, so return it directly; shell
+    // metacharacters ($(...), ;, |, `) are now treated as literal text.
     public String runShellCommand(String userInput) throws IOException {
-        String[] cmd = {"/bin/sh", "-c", "echo " + userInput};
-        Process process = Runtime.getRuntime().exec(cmd);
-
-        BufferedReader reader = new BufferedReader(
-            new InputStreamReader(process.getInputStream())
-        );
-
-        StringBuilder output = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            output.append(line).append("\n");
+        if (userInput == null) {
+            return "\n";
         }
-        return output.toString();
+        return userInput + "\n";
     }
 
     // VULNERABILITY: Command Injection in file operations
